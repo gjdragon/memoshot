@@ -8,6 +8,7 @@ saving it to disk, and copying it to the clipboard.
 import os
 import re
 from datetime import datetime
+from typing import Optional
 
 from PyQt5.QtCore import QRect
 from PyQt5.QtGui import QPixmap
@@ -23,6 +24,55 @@ _FORMAT_MAP = {
     "jpeg": ("JPEG", ".jpg"),
     "webp": ("WEBP", ".webp"),
 }
+
+
+_IMAGE_EXTS = tuple(ext for _, ext in _FORMAT_MAP.values())
+
+# Path of the most recent screenshot saved during this session (or None).
+_last_saved_path: Optional[str] = None
+
+
+def get_last_saved_path() -> Optional[str]:
+    """Return the path of the most recently saved screenshot, if any."""
+    return _last_saved_path
+
+
+def clear_last_saved_path() -> None:
+    global _last_saved_path
+    _last_saved_path = None
+
+
+def find_latest_screenshot(save_dir: str) -> Optional[str]:
+    """Return the newest image file (by modified time) in save_dir, or None."""
+    try:
+        candidates = [
+            os.path.join(save_dir, f)
+            for f in os.listdir(save_dir)
+            if f.lower().endswith(_IMAGE_EXTS)
+        ]
+        candidates = [p for p in candidates if os.path.isfile(p)]
+        return max(candidates, key=os.path.getmtime) if candidates else None
+    except Exception:
+        return None
+
+
+def delete_last_screenshot() -> Optional[str]:
+    """
+    Delete the most recently saved screenshot.
+    Returns the deleted path, or None if there was nothing to delete.
+    Raises OSError if the file exists but cannot be removed.
+    """
+    global _last_saved_path
+    path = _last_saved_path
+    if not path:
+        return None
+    if os.path.isfile(path):
+        os.remove(path)
+        logger.info(f"Screenshot deleted: {path}")
+    else:
+        logger.warning(f"Last screenshot already gone: {path}")
+    _last_saved_path = None
+    return path
 
 
 def get_next_sequence_number(save_dir: str, prefix: str, ext: str) -> int:
@@ -86,6 +136,8 @@ def save_screenshot(pixmap: QPixmap, rect: QRect, settings: dict) -> str:
     if not ok:
         raise IOError(f"QPixmap.save() failed for: {filepath}")
 
+    global _last_saved_path
+    _last_saved_path = filepath
     logger.info(f"Screenshot saved: {filepath}")
 
     if settings.get("copy_to_clipboard", True):

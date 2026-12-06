@@ -6,6 +6,20 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [2.1.0] — 6 Dec 2026
+
+### Added
+
+- **Last screenshot indicator** — a new "Last screenshot" card on the Quick Capture panel shows the filename of the most recent capture, updated after every capture. Hover for the full path. On startup it shows the newest image in the save folder, so you never need to open the folder to check.
+- **DEL button** — deletes the last screenshot taken in this session so you can redo it straight away. Because the next file number is calculated from the files that remain, the redo reuses the same filename (e.g. delete `shot7.png`, capture again, get `shot7.png`).
+
+### Notes
+
+- DEL only works on screenshots captured in the current session, not on the file name shown at startup, and it is disabled again after a delete so a second click cannot remove an older screenshot.
+- The file is deleted permanently (not sent to the Recycle Bin).
+
+---
+
 ## [2.0.0] — 20 Mar 2026
 
 ### Added

@@ -14,6 +14,9 @@ from core.settings import CAPTURE_MODES, OUTPUT_FORMATS
 from core.hotkey import HotkeyThread
 from ui.overlay import CaptureOverlay
 from ui.window_overlay import WindowCaptureOverlay, grab_desktop_pixmap, get_window_list, _get_memoshot_hwnd
+from capture.screenshot import (
+    delete_last_screenshot, find_latest_screenshot, get_last_saved_path,
+)
 from utils.logger import get_logger, apply_log_settings, current_log_path
 from version import __version__
 from typing import Optional
@@ -456,6 +459,46 @@ class PortraitScreenshotApp(QMainWindow):
         sf.addWidget(self.status_sub)
         layout.addWidget(self._status_card_frame)
         self._refresh_status_card()
+
+        # Last screenshot card + DEL button (v2.1.0)
+        self._last_shot_frame = QFrame()
+        self._last_shot_frame.setStyleSheet(f"""
+            QFrame {{
+                background-color: {_SURFACE};
+                border: 1px solid {_BORDER};
+                border-radius: 4px;
+            }}
+        """)
+        ls_row = QHBoxLayout(self._last_shot_frame)
+        ls_row.setContentsMargins(12, 8, 8, 8)
+        ls_row.setSpacing(8)
+        ls_text = QVBoxLayout()
+        ls_text.setSpacing(2)
+        ls_hdr = QLabel("LAST SCREENSHOT")
+        ls_hdr.setStyleSheet(
+            f"color: {_TEXT_HINT}; font-size: 10px; font-weight: bold; "
+            f"letter-spacing: 1px; border: none; background: transparent;"
+        )
+        self.last_shot_lbl = QLabel()
+        self.last_shot_lbl.setStyleSheet(
+            f"color: {_TEXT_PRIMARY}; font-size: 12px; font-weight: 600; "
+            f"border: none; background: transparent;"
+        )
+        self.last_shot_lbl.setTextInteractionFlags(Qt.NoTextInteraction)
+        ls_text.addWidget(ls_hdr)
+        ls_text.addWidget(self.last_shot_lbl)
+        ls_row.addLayout(ls_text, 1)
+        self.del_btn = QPushButton("🗑  DEL")
+        self.del_btn.setStyleSheet(STYLE_DANGER_SM)
+        self.del_btn.setToolTip("Delete the last screenshot so you can redo it")
+        self.del_btn.setMinimumHeight(30)
+        self.del_btn.clicked.connect(self._delete_last_screenshot)
+        ls_row.addWidget(self.del_btn)
+        layout.addWidget(self._last_shot_frame)
+        self._last_shot_path: Optional[str] = find_latest_screenshot(
+            self._current_save_dir()
+        )
+        self._refresh_last_shot_card()
 
         # Profile list
         prof_hdr = QLabel("PROFILES")
@@ -1566,6 +1609,10 @@ class PortraitScreenshotApp(QMainWindow):
         self._refresh_mode_ui(loaded_mode)
         self._update_ratio_label()
         self._refresh_status_card()
+        # No screenshot taken this session yet: show newest file in the new folder
+        if get_last_saved_path() is None:
+            self._last_shot_path = find_latest_screenshot(self._current_save_dir())
+            self._refresh_last_shot_card()
         hotkey = self.settings.get("hotkey", "ctrl+shift+p").upper()
         self.capture_btn.setText(f"  Capture  —  {hotkey}")
         cfg.save(self.settings)
@@ -1764,7 +1811,48 @@ class PortraitScreenshotApp(QMainWindow):
         except Exception as exc:
             logger.error(f"Error starting capture: {exc}")
 
+    # ── Last screenshot / DEL (v2.1.0) ────────────────────────────────────────
+
+    def _current_save_dir(self) -> str:
+        return self.settings.get(
+            "save_location", os.path.join(os.path.expanduser("~"), "Screenshots")
+        )
+
+    def _refresh_last_shot_card(self, message: Optional[str] = None) -> None:
+        """Show the last screenshot's name; `message` overrides (e.g. after delete)."""
+        path = self._last_shot_path
+        if message:
+            self.last_shot_lbl.setText(message)
+            self.last_shot_lbl.setToolTip("")
+        elif path:
+            name = os.path.basename(path)
+            self.last_shot_lbl.setText(name)
+            self.last_shot_lbl.setToolTip(path)
+        else:
+            self.last_shot_lbl.setText("None yet")
+            self.last_shot_lbl.setToolTip("")
+        # Only the screenshot taken this session can be deleted; the name
+        # found on startup is display-only, to prevent accidental deletions.
+        can_delete = bool(path) and path == get_last_saved_path()
+        self.del_btn.setEnabled(can_delete)
+
+    def _delete_last_screenshot(self) -> None:
+        try:
+            deleted = delete_last_screenshot()
+        except OSError as exc:
+            logger.error(f"Could not delete screenshot: {exc}")
+            QMessageBox.warning(self, "MemoShot", f"Could not delete screenshot:\n{exc}")
+            return
+        if deleted:
+            self._last_shot_path = None
+            self._refresh_last_shot_card(f"Deleted {os.path.basename(deleted)}")
+            self._flash_status_card()
+
     def _on_capture_complete(self, rect) -> None:
+        saved = get_last_saved_path()
+        if saved:
+            self._last_shot_path = saved
+            self._refresh_last_shot_card()
         self._refresh_status_card()
         # Issue #2: flash the status card to confirm the capture
         self._flash_status_card()

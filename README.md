@@ -32,6 +32,8 @@ A lightweight, always-available screenshot tool for content creators. MemoShot l
 - **Auto-save settings** — every change persists immediately.
 - **Sequential or timestamp file naming** — set a prefix for `myshot_001.jpg`, or leave blank for `Portrait_YYYY-MM-DD_HH-MM-SS.png`. Live example updates as you type.
 - **Clipboard copy** — each screenshot copied to the system clipboard (optional, per profile).
+- **Last screenshot indicator** — the main window always shows the filename of your most recent capture, so there's no need to check the folder.
+- **DEL button** — delete the last screenshot with one click and redo it. The redo reuses the same sequence number.
 - **Toast notification** — appears at the bottom of your primary screen after every capture, with a **Show in Explorer** link.
 - **Keyboard shortcut overlay** — press `?` on the capture overlay for a floating cheat-sheet.
 - **Contextual help** — every settings section has a `?` badge; hover to read the guide without cluttering the UI.
@@ -87,6 +89,8 @@ No build step or installer needed.
 | **Active-profile pill** | Shows the loaded profile and capture mode. Hidden when none is active. |
 | **Capture button** | Starts a capture. Displays the active hotkey. |
 | **Status card** | Dimensions and position of the last captured region, or a first-run hint. |
+| **Last screenshot card** | Filename of the most recent screenshot (hover for full path). Shows the newest file in the save folder on startup. |
+| **🗑 DEL** | Permanently deletes the last screenshot taken this session so you can redo it. Disabled until the next capture. |
 | **Profile list** | All saved profiles in your custom order. Click to load instantly. |
 | **⚙ Settings** | Opens the Settings panel. |
 | **📂 Open folder** | Opens the screenshots folder in the file manager. |
@@ -193,7 +197,7 @@ src/
 │   ├── settings.py         Load / save / profile helpers — no Qt dependency
 │   └── hotkey.py           QThread wrapper around the keyboard library
 ├── capture/
-│   └── screenshot.py       File naming, format handling, cropping, clipboard
+│   └── screenshot.py       File naming, format handling, cropping, clipboard, last-screenshot tracking / delete
 ├── ui/
 │   ├── main_window.py      Two-panel main window, tray, HotkeyCapture widget
 │   ├── overlay.py          Full-screen region capture overlay
